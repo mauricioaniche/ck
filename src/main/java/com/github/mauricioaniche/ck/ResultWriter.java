@@ -1,13 +1,18 @@
 package com.github.mauricioaniche.ck;
 
+import com.google.common.io.Closer;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 
-public class ResultWriter {
+public class ResultWriter implements AutoCloseable {
+    private final Closer outputs = Closer.create();
 
     private static final String[] CLASS_HEADER = {
             "file",
@@ -39,7 +44,6 @@ public class ResultWriter {
             "abstractMethodsQty",
             "finalMethodsQty",
             "synchronizedMethodsQty",
-            "methodInvocations",
 
             /* Field Counting */
             "totalFieldsQty",
@@ -126,17 +130,38 @@ public class ResultWriter {
      * @throws IOException If headers cannot be written
      */
     public ResultWriter(String classFile, String methodFile, String variableFile, String fieldFile, boolean variablesAndFields) throws IOException {
-        FileWriter classOut = new FileWriter(classFile);
-        this.classPrinter = new CSVPrinter(classOut, CSVFormat.DEFAULT.withHeader(CLASS_HEADER));
-        FileWriter methodOut = new FileWriter(methodFile);
-        this.methodPrinter = new CSVPrinter(methodOut, CSVFormat.DEFAULT.withHeader(METHOD_HEADER));
-
         this.variablesAndFields = variablesAndFields;
-        if(variablesAndFields) {
-            FileWriter variableOut = new FileWriter(variableFile);
-            this.variablePrinter = new CSVPrinter(variableOut, CSVFormat.DEFAULT.withHeader(VAR_FIELD_HEADER));
-            FileWriter fieldOut = new FileWriter(fieldFile);
-            this.fieldPrinter = new CSVPrinter(fieldOut, CSVFormat.DEFAULT.withHeader(VAR_FIELD_HEADER));
+        try {
+            classPrinter = open(classFile, CLASS_HEADER);
+            methodPrinter = open(methodFile, METHOD_HEADER);
+            if (variablesAndFields) {
+                variablePrinter = open(variableFile, VAR_FIELD_HEADER);
+                fieldPrinter = open(fieldFile, VAR_FIELD_HEADER);
+            }
+        } catch (IOException | RuntimeException | Error failure) {
+            try (Closer resources = outputs) {
+                throw failure;
+            }
+        }
+    }
+
+    private CSVPrinter open(String file, String[] header) throws IOException {
+        FileWriter out = outputs.register(new FileWriter(file));
+        return new CSVPrinter(out, CSVFormat.DEFAULT.withHeader(header));
+    }
+
+    static void writeInvocations(Path file, Iterable<CKClassResult> results) throws IOException {
+        CSVFormat format = CSVFormat.DEFAULT.withHeader("file", "class", "caller", "invokedMethod", "count");
+        try (Writer out = Files.newBufferedWriter(file);
+             CSVPrinter printer = new CSVPrinter(out, format)) {
+            for (CKClassResult result : results) {
+                for (var caller : result.getMethodInvocations().entrySet()) {
+                    for (var call : caller.getValue().entrySet()) {
+                        printer.printRecord(result.getFile(), result.getClassName(),
+                                caller.getKey(), call.getKey(), call.getValue());
+                    }
+                }
+            }
         }
     }
 
@@ -179,7 +204,6 @@ public class ResultWriter {
                 result.getNumberOfAbstractMethods(),
                 result.getNumberOfFinalMethods(),
                 result.getNumberOfSynchronizedMethods(),
-                result.getMethodInvocations(),
 
                 /* Field Counting */
                 result.getNumberOfFields(),
@@ -270,15 +294,11 @@ public class ResultWriter {
      * @throws IOException If the resources cannot be closed
      */
     public void flushAndClose() throws IOException {
-        this.classPrinter.flush();
-        this.classPrinter.close();
-        this.methodPrinter.flush();
-        this.methodPrinter.close();
-        if(variablesAndFields) {
-            this.variablePrinter.flush();
-            this.variablePrinter.close();
-            this.fieldPrinter.flush();
-            this.fieldPrinter.close();
-        }
+        close();
+    }
+
+    @Override
+    public void close() throws IOException {
+        outputs.close();
     }
 }

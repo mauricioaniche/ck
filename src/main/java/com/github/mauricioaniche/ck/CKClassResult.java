@@ -66,7 +66,7 @@ public class CKClassResult {
 	private float tightClassCohesion;
 	private float looseClassCohesion;
 
-	private String methodInvocations;
+	private Map<String, Map<String, Long>> methodInvocations = Collections.emptyMap();
 
 	public CKClassResult(String file, String className, String type, int modifiers) {
 		this.file = file;
@@ -541,11 +541,12 @@ public class CKClassResult {
 		return Objects.hash(file, className, type);
 	}
 
-	public void setMethodInvocation(String methodInvocations) {
+	public void setMethodInvocations(Map<String, Map<String, Long>> methodInvocations) {
 		this.methodInvocations = methodInvocations;
 	}
 
-	public String getMethodInvocations() {
+	/** Counts by caller signature and qualified invoked method, empty when disabled. */
+	public Map<String, Map<String, Long>> getMethodInvocations() {
 		return this.methodInvocations;
 	}
 

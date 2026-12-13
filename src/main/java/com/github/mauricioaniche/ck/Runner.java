@@ -3,7 +3,12 @@ package com.github.mauricioaniche.ck;
 import com.github.mauricioaniche.ck.util.FileUtils;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class Runner {
@@ -11,7 +16,7 @@ public class Runner {
 	public static void main(String[] args) throws IOException {
 
 		if (args == null || args.length < 1) {
-			System.out.println("Usage java -jar ck.jar <path to project> <use Jars=true|false> <max files per partition, 0=automatic selection> <print variables and fields metrics? True|False> <path to save the output files>");
+			System.out.println("Usage java -jar ck.jar <project> [useJars [maxFiles [variablesAndFields [outputDir [--verbose] [ignored directories...] [-- literal directories...]]]]]");
 			System.exit(1);
 		}
 
@@ -33,46 +38,58 @@ public class Runner {
 			variablesAndFields = Boolean.parseBoolean(args[3]);
 
 		// path where the output csv files will be exported
-		String outputDir = "";
-		if(args.length >= 5)
-			outputDir = args[4];
-
-		boolean isVerbose = false;
-		if(args.length >= 6)
-			isVerbose = Boolean.parseBoolean(args[5]);
-
-    // load possible additional ignored directories
-    //noinspection ManualArrayToCollectionCopy
-    for (int i = 5; i < args.length; i++) {
-      FileUtils.IGNORED_DIRECTORIES.add(args[i]);
-    }
-
-		ResultWriter writer = new ResultWriter(outputDir + "class.csv", outputDir + "method.csv", outputDir + "variable.csv", outputDir + "field.csv", variablesAndFields);
-		
-		Map<String, CKClassResult> results = new HashMap<>();
-		
-		new CK(useJars, maxAtOnce, variablesAndFields, isVerbose).calculate(path, new CKNotifier() {
-			@Override
-			public void notify(CKClassResult result) {
-				
-				// Store the metrics values from each component of the project in a HashMap
-				results.put(result.getClassName(), result);
-				
+		Path output = Paths.get(args.length >= 5 ? args[4] : "");
+		boolean verbose = false;
+		boolean literal = false;
+		List<String> ignored = new ArrayList<>();
+		for (int i = 5; i < args.length; i++) {
+			if (!literal && "--".equals(args[i])) {
+				literal = true;
+			} else if (!literal && "--verbose".equals(args[i])) {
+				verbose = true;
+			} else {
+				ignored.add(args[i]);
 			}
-
-			@Override
-			public void notifyError(String sourceFilePath, Exception e) {
-				System.err.println("Error in " + sourceFilePath);
-				e.printStackTrace(System.err);
-			}
-		});
-		
-		// Write the metrics value of each component in the csv files
-		for(Map.Entry<String, CKClassResult> entry : results.entrySet()){
-			writer.printResult(entry.getValue());
 		}
-		
-		writer.flushAndClose();
+
+		Map<String, CKClassResult> results = new HashMap<>();
+		// Keep references for the separate report even if two files declare the same class.
+		List<CKClassResult> invocations = verbose ? new ArrayList<>() : null;
+		int previousSize = FileUtils.IGNORED_DIRECTORIES.size();
+		FileUtils.IGNORED_DIRECTORIES.addAll(ignored);
+		try {
+			new CK(useJars, maxAtOnce, variablesAndFields, verbose).calculate(path, new CKNotifier() {
+				@Override
+				public void notify(CKClassResult result) {
+					results.put(result.getClassName(), result);
+					if (invocations != null) invocations.add(result);
+				}
+
+				@Override
+				public void notifyError(String sourceFilePath, Exception e) {
+					System.err.println("Error in " + sourceFilePath);
+					e.printStackTrace(System.err);
+				}
+			});
+		} finally {
+			FileUtils.IGNORED_DIRECTORIES.subList(previousSize, previousSize + ignored.size()).clear();
+		}
+
+		try (ResultWriter writer = new ResultWriter(
+				output.resolve("class.csv").toString(),
+				output.resolve("method.csv").toString(),
+				output.resolve("variable.csv").toString(),
+				output.resolve("field.csv").toString(),
+				variablesAndFields)) {
+			for (CKClassResult result : results.values()) {
+				writer.printResult(result);
+			}
+		}
+		if (invocations != null) {
+			invocations.sort(Comparator.comparing(CKClassResult::getFile).thenComparing(
+					CKClassResult::getClassName, Comparator.nullsFirst(Comparator.naturalOrder())));
+			ResultWriter.writeInvocations(output.resolve("method-invocations.csv"), invocations);
+		}
 		System.out.println("Metrics extracted!!!");
 	}
 }

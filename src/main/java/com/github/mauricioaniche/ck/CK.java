@@ -36,6 +36,10 @@ public class CK {
 		this.maxAtOnce = 100;
 	}
 
+	public CK(boolean useJars, int maxAtOnce, boolean variablesAndFields) {
+		this(useJars, maxAtOnce, variablesAndFields, false);
+	}
+
 	public CK(boolean useJars, int maxAtOnce, boolean variablesAndFields, boolean verbose) {
 		MetricsFinder finder = new MetricsFinder();
 		this.classLevelMetrics = () -> finder.allClassLevelMetrics(verbose);
@@ -49,7 +53,7 @@ public class CK {
 	}
 
 	public CK() {
-		this(false, 0, true, false);
+		this(false, 0, true);
 	}
 
 	public void calculate(String path, CKNotifier notifier) {

@@ -1,43 +1,44 @@
 package com.github.mauricioaniche.ck.metric;
 
 import com.github.mauricioaniche.ck.CKClassResult;
-import com.github.mauricioaniche.ck.util.MethodCounter;
-import org.eclipse.jdt.core.dom.*;
+import com.github.mauricioaniche.ck.util.JDTUtils;
+import org.eclipse.jdt.core.dom.MethodDeclaration;
+import org.eclipse.jdt.core.dom.MethodInvocation;
+import org.eclipse.jdt.core.dom.SuperMethodInvocation;
 
-import java.util.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 public class MethodInvocationCounter implements CKASTVisitor, ClassLevelMetric {
-    private Map<String, MethodCounter.MethodInformation> methodInvocations = new HashMap<>();
-    private String currentMethod = null;
+    private final Map<String, Map<String, Long>> calls = new TreeMap<>();
+    private String caller;
 
     @Override
     public void visit(MethodDeclaration node) {
-        // Set the current method context
-        this.currentMethod = node.getName().getIdentifier();
-        methodInvocations.putIfAbsent(currentMethod, new MethodCounter().new MethodInformation(currentMethod));
+        caller = JDTUtils.getMethodFullName(node);
+    }
+
+    @Override
+    public void endVisit(MethodDeclaration node) {
+        caller = null;
     }
 
     @Override
     public void visit(MethodInvocation node) {
-        if (currentMethod != null) {
-            // Retrieve or create the MethodInformation for the current method
-            MethodCounter.MethodInformation info = methodInvocations.get(currentMethod);
-            String methodName = node.getName().getIdentifier();
-            Map<String, Integer> counts = info.getMethodInvocations();
-            counts.put(methodName, counts.getOrDefault(methodName, 0) + 1);
-        }
+        if (caller != null) count(JDTUtils.getQualifiedMethodFullName(node));
+    }
+
+    @Override
+    public void visit(SuperMethodInvocation node) {
+        if (caller != null) count(JDTUtils.getQualifiedMethodFullName(node));
+    }
+
+    private void count(String invoked) {
+        calls.computeIfAbsent(caller, key -> new TreeMap<>()).merge(invoked, 1L, Long::sum);
     }
 
     @Override
     public void setResult(CKClassResult result) {
-        // Process all collected method invocation information into the desired format
-        List<MethodCounter.MethodInformation> infos = new ArrayList<>(methodInvocations.values());
-        String formattedResult = MethodCounter.formatResult(infos);
-        result.setMethodInvocation(formattedResult);
-    }
-
-    @Override
-    public boolean isVerbose() {
-        return true;
+        result.setMethodInvocations(calls);
     }
 }

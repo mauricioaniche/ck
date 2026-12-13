@@ -1,6 +1,7 @@
 package com.github.mauricioaniche.ck.util;
 
 import com.github.mauricioaniche.ck.metric.ClassLevelMetric;
+import com.github.mauricioaniche.ck.metric.MethodInvocationCounter;
 import com.github.mauricioaniche.ck.metric.MethodLevelMetric;
 import com.github.mauricioaniche.ck.metric.VariableOrFieldMetric;
 import org.reflections.Reflections;
@@ -40,6 +41,10 @@ public class MetricsFinder {
 		}
 	}
 
+	public List<ClassLevelMetric> allClassLevelMetrics() {
+		return allClassLevelMetrics(false);
+	}
+
 	public List<ClassLevelMetric> allClassLevelMetrics(boolean verbose) {
 
 		if(classLevelClasses == null)
@@ -48,15 +53,8 @@ public class MetricsFinder {
 		try {
 			ArrayList<ClassLevelMetric> metrics = new ArrayList<>();
 			for (Class<? extends ClassLevelMetric> aClass : classLevelClasses) {
-				boolean isVerbose = aClass.getDeclaredConstructor().newInstance().isVerbose();
-
-				if (verbose) {
+				if (verbose || aClass != MethodInvocationCounter.class) {
 					metrics.add(aClass.getDeclaredConstructor().newInstance());
-				}
-				else {
-					if (!isVerbose) {
-						metrics.add(aClass.getDeclaredConstructor().newInstance());
-					}
 				}
 			}
 
