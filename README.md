@@ -189,37 +189,55 @@ You need at least Java 17 to be able to compile and run this tool.
 To use the _latest version_ (which you should), clone the project and generate a JAR. A simple
 `mvn clean compile package` generates the single JAR file for you (see your _target_ folder).
 
-Then, just run:
+Only the project directory is required. Supply the optional positional arguments in order.
 
 ```
-java -jar ck-x.x.x-SNAPSHOT-jar-with-dependencies.jar \
-	<project dir> \
-	<use jars:true|false> \
-	<max files per partition:0=automatic selection> \
-	<variables and fields metrics?true|false> \
-	<output dir> \
-	[ignored directories...] \
-	<verbose flag for large metric outputs?true|false>
+java -jar ck.jar <project> [useJars [maxFiles [variablesAndFields [outputDir [--verbose] [ignored directories...] [-- literal directories...]]]]]
 ```
 
-`Project dir` refers to the directory where CK can find all the source code to be parsed.
-Ck will recursively look for .java files. CK can use the dependencies of the project
-as to improve its precision. The `use jars` parameters tells CK to look for any .jar files
-in the directory and use them to better resolve types. `Max files per partition` tells JDT the size
-of the batch to process. Let us decide that for you and start with 0; if problems happen (i.e., 
-out of memory) you think of tuning it. `Variables and field metrics` indicates to CK whether
-you want metrics at variable- and field-levels too. They are highly fine-grained and produce a lot of output;
-you should skip it if you only need metrics at class or method level. Aditionally, `output dir` refer to the 
-directory where CK will export the csv file with metrics from the analyzed project.
-Optionally, you can specify any number ignored directories, separated by spaces (for example, `build/`).
-By default, `.git` and all other hidden folders are ignored. Finally, the `verbose flag` tells CK if it must process metrics tagged as large outputs. If you are not interested in the detailed output of the metrics, you can set it to false.
+CK searches the project recursively for Java files. Set `useJars` to `true` to use project JARs
+for type resolution (default `false`). The partition size `maxFiles` defaults to `0` for automatic
+selection. Reduce the batch size if memory is limited. Additionally, `outputDir` specifies the
+existing directory for CSV files and defaults to the current directory.
 
-The tool will generate three csv files: class, method, and variable levels.
+- CK writes `class.csv` and `method.csv` on every run.
+- `variablesAndFields` defaults to `true`. Set it to `false` to omit `variable.csv` and `field.csv`.
+- The `--verbose` flag enables invocation counting and writes `method-invocations.csv` in UTF-8.
+  By default CK skips counting and leaves any existing invocation report untouched.
 
+After the output directory, mix the flag with any number of ignored path fragments.
+CK excludes `.git` by default. Specify other hidden directories explicitly.
+Both `true` and `false` are literal paths here. Use `--` to treat all remaining arguments
+as paths, including a directory named `--verbose`.
+
+For example, with the packaged JAR renamed to `ck.jar` and source files under `src`:
+
+```sh
+java -jar ck.jar src
+java -jar ck.jar src false 0 true . --verbose
+java -jar ck.jar src false 1 false . build/ --verbose generated/
+java -jar ck.jar src false 0 true . -- --verbose
+```
+
+The optional report has columns `file,class,caller,invokedMethod,count` and one row per
+caller and invoked method in each class and file, sorted by file, class, caller and invoked method. The count is the number of
+call sites in a method or constructor, including calls in its lambdas and calls via `super`.
+Field and initializer blocks, constructor invocations and method references are excluded.
+Callers use CK method signatures. Invoked methods use qualified signatures when JDT can
+resolve them. Unresolved overloads can share a signature. With no calls the file contains
+only the header.
 
 ## How to integrate it in my Java app
 
-Learn by example. See `Runner.java` class.
+`new CK()` and `new CK(false, 0, true)` keep invocation counting disabled.
+Pass `true` as the fourth argument to access counts by caller and invoked method:
+
+```java
+new CK(false, 0, true, true).calculate("src", result ->
+    System.out.println(result.getMethodInvocations()));
+```
+
+See `Runner.java` for the CSV export.
 
 ## Maven
 
