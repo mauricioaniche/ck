@@ -66,6 +66,8 @@ public class CKClassResult {
 	private float tightClassCohesion;
 	private float looseClassCohesion;
 
+	private Map<String, Map<String, Long>> methodInvocations = Collections.emptyMap();
+
 	public CKClassResult(String file, String className, String type, int modifiers) {
 		this.file = file;
 		this.className = className;
@@ -537,6 +539,15 @@ public class CKClassResult {
 	@Override
 	public int hashCode() {
 		return Objects.hash(file, className, type);
+	}
+
+	public void setMethodInvocations(Map<String, Map<String, Long>> methodInvocations) {
+		this.methodInvocations = methodInvocations;
+	}
+
+	/** Counts by caller signature and qualified invoked method, empty when disabled. */
+	public Map<String, Map<String, Long>> getMethodInvocations() {
+		return this.methodInvocations;
 	}
 
 }

@@ -37,8 +37,12 @@ public class CK {
 	}
 
 	public CK(boolean useJars, int maxAtOnce, boolean variablesAndFields) {
+		this(useJars, maxAtOnce, variablesAndFields, false);
+	}
+
+	public CK(boolean useJars, int maxAtOnce, boolean variablesAndFields, boolean verbose) {
 		MetricsFinder finder = new MetricsFinder();
-		this.classLevelMetrics = () -> finder.allClassLevelMetrics();
+		this.classLevelMetrics = () -> finder.allClassLevelMetrics(verbose);
 		this.methodLevelMetrics = () -> finder.allMethodLevelMetrics(variablesAndFields);
 
 		this.useJars = useJars;
