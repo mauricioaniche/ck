@@ -222,8 +222,9 @@ java -jar ck.jar src false 0 true . -- --verbose
 The optional report has columns `file,class,caller,invokedMethod,count` and one row per
 caller and invoked method in each class and file, sorted by file, class, caller and invoked method. The count is the number of
 call sites in a method or constructor, including calls in its lambdas and calls via `super`.
-Field and initializer blocks, constructor invocations and method references are excluded.
-Callers use CK method signatures. Invoked methods use qualified signatures when JDT can
+Field initializers and initializer blocks, constructor invocations and method references are excluded.
+Callers use CK signatures with a `new ` prefix for constructors (for example, `new A/0`)
+to distinguish them from methods with the same name. Invoked methods use qualified signatures when JDT can
 resolve them. Unresolved overloads can share a signature. With no calls the file contains
 only the header.
 

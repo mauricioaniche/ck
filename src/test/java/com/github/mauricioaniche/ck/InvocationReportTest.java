@@ -21,7 +21,7 @@ class InvocationReportTest {
 
     @Test
     void countsOnlyInsideTheDeclaringMethod() throws IOException {
-        Files.writeString(dir.resolve("A.java"), "class A { A(){f(1);} void f(int i){g(); g();} "
+        Files.writeString(dir.resolve("A.java"), "class A { A(){f(1);} void A(){f(1);} void f(int i){g(); g();} "
                 + "int x = g(); {g();} static {g();} static int g(){return 1;} "
                 + "void f(String s){g(); class Local {void l(){g();}} f(1);} "
                 + "class B {void b(){g();}} }");
@@ -33,7 +33,8 @@ class InvocationReportTest {
             results.values().forEach(result -> assertTrue(result.getMethodInvocations().isEmpty()));
         }
         Map<String, CKClassResult> results = analyze(new CK(false, 1, false, true));
-        assertEquals(Map.of("A/0", Map.of("A.f/1[int]", 1L),
+        assertEquals(Map.of("new A/0", Map.of("A.f/1[int]", 1L),
+                "A/0", Map.of("A.f/1[int]", 1L),
                 "f/1[int]", Map.of("A.g/0", 2L),
                 "f/1[java.lang.String]", Map.of("A.g/0", 1L, "A.f/1[int]", 1L)),
                 results.get("A").getMethodInvocations());

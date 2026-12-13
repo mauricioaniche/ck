@@ -15,7 +15,7 @@ public class MethodInvocationCounter implements CKASTVisitor, ClassLevelMetric {
 
     @Override
     public void visit(MethodDeclaration node) {
-        caller = JDTUtils.getMethodFullName(node);
+        caller = (node.isConstructor() ? "new " : "") + JDTUtils.getMethodFullName(node);
     }
 
     @Override
