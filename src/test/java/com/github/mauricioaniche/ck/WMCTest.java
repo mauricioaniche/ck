@@ -104,6 +104,15 @@ public class WMCTest extends BaseTest {
 	}
 
 	@Test
+	public void countOperatorsButIgnoreTheirSpellingInLiterals() {
+		CKClassResult c = report.get("wmc.CC11");
+
+		Assertions.assertEquals(4, c.getMethod("matches/1[java.lang.String]").get().getWmc());
+		Assertions.assertEquals(5, c.getMethod("hasFlags/1[int]").get().getWmc());
+		Assertions.assertEquals(9, c.getWmc());
+	}
+
+	@Test
 	public void nested() {
 		CKClassResult c = report.get("wmc.CC10");
 		Assertions.assertEquals(9, c.getMethod("m2/0").get().getWmc());
