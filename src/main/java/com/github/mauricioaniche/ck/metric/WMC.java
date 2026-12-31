@@ -2,7 +2,6 @@ package com.github.mauricioaniche.ck.metric;
 
 import com.github.mauricioaniche.ck.CKClassResult;
 import com.github.mauricioaniche.ck.CKMethodResult;
-import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jdt.core.dom.*;
 
 import java.util.*;
@@ -144,22 +143,28 @@ public class WMC implements CKASTVisitor, ClassLevelMetric, MethodLevelMetric {
 		stack.clear();
 	}
 
-	private int increaseCCFromExpression(Expression expression) {
+	private void increaseCCFromExpression(Expression expression) {
 		if(expression==null) {
 			increaseCc();
-			return 0;
+			return;
 		}
 
 		if(!containsIfTenary(expression)) {
 			increaseCc();
 		}
 
-		String expr = expression.toString().replace("&&", "&").replace("||", "|");
-		int ands = StringUtils.countMatches(expr, "&");
-		int ors = StringUtils.countMatches(expr, "|");
-
-		increaseCc(ands + ors);
-		return ands + ors;
+		expression.accept(new ASTVisitor() {
+			@Override
+			public boolean visit(InfixExpression node) {
+				InfixExpression.Operator operator = node.getOperator();
+				if (operator == InfixExpression.Operator.CONDITIONAL_AND || operator == InfixExpression.Operator.CONDITIONAL_OR
+						|| operator == InfixExpression.Operator.AND || operator == InfixExpression.Operator.OR) {
+					// JDT can represent a chain such as a && b && c as a single node.
+					increaseCc(1 + node.extendedOperands().size());
+				}
+				return true;
+			}
+		});
 	}
 
 
